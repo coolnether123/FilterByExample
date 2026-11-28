@@ -16,7 +16,10 @@ namespace FilterByExample.Patches
             Thing __instance,
             ref IEnumerable<Gizmo> __result)
         {
-            __result = AppendCommands(__result, __instance);
+            if (__instance.def.category == ThingCategory.Item)
+            {
+                __result = AppendCommands(__result, __instance);
+            }
         }
 
         private static IEnumerable<Gizmo> AppendCommands(
@@ -31,9 +34,10 @@ namespace FilterByExample.Patches
                 }
             }
 
-            foreach (Gizmo gizmo in ExampleSelectionCommands.For(source))
+            IReadOnlyList<Gizmo> commands = ExampleSelectionCommands.For(source);
+            for (int index = 0; index < commands.Count; index++)
             {
-                yield return gizmo;
+                yield return commands[index];
             }
         }
     }

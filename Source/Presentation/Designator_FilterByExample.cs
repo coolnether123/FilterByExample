@@ -25,9 +25,14 @@ namespace FilterByExample.Presentation
         private readonly HashSet<object> seenTargetIdentities =
             new HashSet<object>(ReferenceIdentityComparer.Instance);
 
+        private readonly List<StorageFilterTarget> cellTargets = new List<StorageFilterTarget>();
+        private readonly HashSet<StorageSettings> cellSettings =
+            new HashSet<StorageSettings>(ReferenceIdentityComparer.Instance);
+
         private IntVec3 cachedMinimum = IntVec3.Invalid;
         private IntVec3 cachedMaximum = IntVec3.Invalid;
         private int cachedCellCount = -1;
+        private float nextPreviewRefresh;
 
         protected override bool DoTooltip => true;
 
@@ -94,7 +99,9 @@ namespace FilterByExample.Presentation
 
         private void ApplyCells(IReadOnlyList<IntVec3> cells)
         {
-            List<StorageFilterTarget> targets = ResolveActionableTargets(
+            cachedCellCount = -1;
+            previewCells.Clear();
+            List<StorageFilterTarget> targets = ResolveTargets(
                 cells,
                 highlightCells: null);
             if (targets.Count == 0)
@@ -111,17 +118,21 @@ namespace FilterByExample.Presentation
                 return;
             }
 
-            if (cells.Count == 1 && targets.Count > 1)
+            bool canChange = targets.Any(CanChange);
+            if (cells.Count == 1 && targets.Count > 1 && canChange)
             {
-                // Shelves and stockpile zones can overlap. A click cannot convey
-                // which settings object the player intended, so never guess.
-                OpenTargetChooser(targets);
+                OpenTargetChooser(targets.OrderBy(
+                    target => target.Label, StringComparer.Ordinal).ToList());
                 return;
             }
 
             ApplyTargets(
                 targets,
                 selectSingleTarget: cells.Count == 1);
+            if (!canChange && !IsSmallMiss(cells))
+            {
+                Find.DesignatorManager.Deselect();
+            }
         }
 
         private void OpenTargetChooser(
@@ -150,46 +161,51 @@ namespace FilterByExample.Presentation
                 definitions,
                 targets,
                 operation);
+            string message;
             if (!result.Changed)
             {
-                Messages.Message(
-                    "FBE_NoChange".Translate(),
-                    MessageTypeDefOf.RejectInput,
-                    historical: false);
-                return;
-            }
-
-            string key;
-            NamedArgument destination;
-            if (result.ChangedTargetCount == 1)
-            {
-                key = operation == ExampleFilterOperation.Allow
-                    ? "FBE_AllowedResult"
-                    : "FBE_DisallowedResult";
-                destination = targets[0].Label.Named("TARGET");
+                message = "FBE_NoChange".Translate();
             }
             else
             {
-                key = operation == ExampleFilterOperation.Allow
-                    ? "FBE_AllowedBatchResult"
-                    : "FBE_DisallowedBatchResult";
-                destination = result.ChangedTargetCount.Named("TARGET");
+                bool allow = operation == ExampleFilterOperation.Allow;
+                string itemTypes = (result.ChangedItemTypeCount == 1
+                    ? "FBE_OneItemType" : "FBE_ItemTypes")
+                    .Translate(result.ChangedItemTypeCount);
+                message = result.ChangedTargetCount == 1
+                    ? (allow ? "FBE_AllowedResult" : "FBE_DisallowedResult")
+                        .Translate(itemTypes.Named("ITEMS"), result.ChangedTargetLabel.Named("TARGET"))
+                    : (allow ? "FBE_AllowedBatchResult" : "FBE_DisallowedBatchResult")
+                        .Translate(itemTypes.Named("ITEMS"),
+                            "FBE_StorageFilters".Translate(result.ChangedTargetCount).Named("TARGET"));
             }
 
-            Messages.Message(
-                key.Translate(
-                    result.ChangedDefinitionCount.Named("COUNT"),
-                    destination),
-                MessageTypeDefOf.TaskCompletion,
+            if (result.BlockedDefinitionCount > 0)
+            {
+                message += " " + (result.BlockedDefinitionCount == 1
+                    ? "FBE_OneBlockedType" : "FBE_BlockedTypes")
+                    .Translate(result.BlockedDefinitionCount);
+            }
+
+            if (result.LinkedDefinitionCount > 0)
+            {
+                message += " " + (result.LinkedDefinitionCount == 1
+                    ? "FBE_OneLinkedType" : "FBE_LinkedTypes")
+                    .Translate(result.LinkedDefinitionCount);
+            }
+
+            Messages.Message(message, result.Changed
+                ? MessageTypeDefOf.TaskCompletion : MessageTypeDefOf.RejectInput,
                 historical: false);
+            if (!result.Changed)
+            {
+                return;
+            }
+
             Finalize(somethingSucceeded: true);
             if (selectSingleTarget && targets.Count == 1)
             {
                 StorageFilterTarget target = targets[0];
-                HighlightState.Set(
-                    target.Filter,
-                    operation,
-                    definitions);
                 if (target.SelectableOwner != null)
                 {
                     // The example item(s) remain selected while the gizmo is
@@ -199,6 +215,7 @@ namespace FilterByExample.Presentation
                     Find.Selector.Select(
                         target.SelectableOwner,
                         playSound: false);
+                    HighlightState.Set(target.Filter, target.SelectableOwner, definitions);
                     Find.MainTabsRoot.SetCurrentTab(
                         MainButtonDefOf.Inspect,
                         playSound: false);
@@ -213,70 +230,67 @@ namespace FilterByExample.Presentation
             GetBounds(cells, out IntVec3 minimum, out IntVec3 maximum);
             if (cells.Count == cachedCellCount &&
                 minimum == cachedMinimum &&
-                maximum == cachedMaximum)
+                maximum == cachedMaximum &&
+                Time.realtimeSinceStartup < nextPreviewRefresh)
             {
                 // RimWorld redraws the same drag repeatedly; bounds plus count
                 // identify its filled rectangle without rescanning every cell.
                 return;
             }
 
+            // A shelf can finish building or change its filter while the mouse is still.
+            nextPreviewRefresh = Time.realtimeSinceStartup + 0.25f;
             cachedCellCount = cells.Count;
             cachedMinimum = minimum;
             cachedMaximum = maximum;
             previewCells.Clear();
-            ResolveActionableTargets(cells, previewCells);
+            ResolveTargets(cells, previewCells);
         }
 
-        private List<StorageFilterTarget> ResolveActionableTargets(
+        private List<StorageFilterTarget> ResolveTargets(
             IReadOnlyList<IntVec3> cells,
             ICollection<IntVec3> highlightCells)
         {
-            var targets = new List<StorageFilterTarget>();
+            var targets = highlightCells == null ? new List<StorageFilterTarget>() : null;
             seenTargetIdentities.Clear();
             for (int cellIndex = 0; cellIndex < cells.Count; cellIndex++)
             {
-                bool cellHasTarget = false;
-                List<StorageFilterTarget> cellTargets =
-                    StorageTargetResolver.Resolve(cells[cellIndex], Map);
-                for (int targetIndex = 0;
-                    targetIndex < cellTargets.Count;
-                    targetIndex++)
+                StorageTargetResolver.Resolve(cells[cellIndex], Map, cellTargets, cellSettings);
+                foreach (StorageFilterTarget target in cellTargets)
                 {
-                    StorageFilterTarget target = cellTargets[targetIndex];
-                    bool actionable = false;
-                    for (int definitionIndex = 0;
-                        definitionIndex < definitions.Count;
-                        definitionIndex++)
+                    if (targets != null)
                     {
-                        if (Service.CanApply(
-                            definitions[definitionIndex],
-                            target,
-                            operation))
+                        if (seenTargetIdentities.Add(target.Identity))
                         {
-                            actionable = true;
-                            break;
+                            targets.Add(target);
                         }
                     }
-
-                    if (!actionable)
+                    else if (CanChange(target))
                     {
-                        continue;
+                        highlightCells.Add(cells[cellIndex]);
+                        break;
                     }
-
-                    cellHasTarget = true;
-                    if (seenTargetIdentities.Add(target.Identity))
-                    {
-                        targets.Add(target);
-                    }
-                }
-
-                if (cellHasTarget)
-                {
-                    highlightCells?.Add(cells[cellIndex]);
                 }
             }
 
+            cellTargets.Clear();
+            cellSettings.Clear();
+            seenTargetIdentities.Clear();
+
             return targets;
+        }
+
+        private bool CanChange(StorageFilterTarget target)
+        {
+            for (int index = 0; index < definitions.Count; index++)
+            {
+                if (Service.CanApply(definitions[index], target, operation))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private static bool IsSmallMiss(IReadOnlyList<IntVec3> cells)

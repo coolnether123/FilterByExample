@@ -1,6 +1,6 @@
 # Filter by Example
 
-Filter by Example lets you update RimWorld 1.6 storage filters from items
+Filter by Example lets you update storage filters in RimWorld 1.6 and 1.7 from items
 already on the map.
 
 ## Use
@@ -18,10 +18,9 @@ five cells wide and tall keeps the tool active so a near miss can be retried
 without choosing the command again.
 
 After a successful single-target click, the storage remains selected and its
-Inspect tab opens. Every selected example item is highlighted in the storage
-filter using the same translucent teal row treatment as Better Work Tab's
-selection highlights. Dragging across multiple storages keeps the batch action
-and does not replace it with an arbitrary single storage selection.
+Inspect tab opens. The Storage tab highlights the example item types. The
+highlight clears when you change selection, close the Storage tab after viewing
+it, or load a save.
 
 Both actions have their own entries in RimWorld's normal Controls menu.
 **Allow by example** defaults to **Q** and **Disallow by example** defaults to
@@ -36,7 +35,8 @@ Only the selected items' exact `ThingDef` entries are changed. The operation
 does not alter categories, hit-point or quality ranges, special filters, stuff,
 ingredients, storage priority, or other unrelated allowances. Duplicate
 selected item types and linked shelves sharing one settings object are applied
-once.
+once. The mod skips a change if RimWorld would also change a linked hidden
+filter entry, such as an unnatural corpse.
 
 Commands only appear for actual, storable item examples. A clicked target must
 expose a visible, mutable RimWorld storage filter and must belong to the player
@@ -44,10 +44,10 @@ or be factionless (as stockpile zones are).
 
 ## Requirements
 
-- RimWorld 1.6
+- RimWorld 1.6 or 1.7
 - [Harmony](https://steamcommunity.com/sharedfiles/filedetails/?id=2009463077)
 - [SpineLib](https://steamcommunity.com/sharedfiles/filedetails/?id=3778463813),
-  the shared runtime for CoolNether123 mods
+  version 1.2
 
 The mod uses SpineLib only to install its Harmony patches. The mod has no
 settings page because there is no persistent behavior to configure.
@@ -57,32 +57,15 @@ settings page because there is no persistent behavior to configure.
 Install Harmony and SpineLib, copy `FilterByExample` into RimWorld's `Mods`
 folder, then enable Harmony, SpineLib, and Filter by Example in that order.
 
-The mod stores no save data and is safe to add to or remove from an existing
-save.
+The mod stores no custom save data.
 
 ## Compatibility
 
-The target resolver uses RimWorld's `IStoreSettingsParent` contract rather than
-checking specific building definitions. This covers vanilla stockpile zones,
-shelves, linked storage groups, storage buildings, and modded storage that
-preserves the vanilla contract. See [compatibility notes](docs/compatibility.md)
-for tested and investigated boundaries.
+Works with stockpiles, shelves, linked storage groups, and modded storage
+that uses RimWorld's storage filters. If a filter can't accept an item type,
+the mod skips that type and tells you.
 
-## Documentation
-
-The implementation is separated into a pure mutation service, RimWorld storage
-adapters, target resolution, and presentation.
-
-- [Architecture](docs/architecture.md)
-- [RimWorld 1.6 API investigation](docs/research/rimworld-1.6-api.md)
-- [Duplicate research](docs/research/duplicate-check.md)
-- [Verification record](docs/verification.md)
-
-## Developer fixture
-
-Live debug actions are isolated in `Developer/FilterByExample.TestFixture`, a
-separately loadable developer mod. Build and load that folder only for harness
-verification; it is never part of the Filter by Example shipping package.
+Multiplayer is unsupported.
 
 ## License
 

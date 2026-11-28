@@ -6,8 +6,15 @@
   <FBE_DisallowDescription>Click or drag over storage to disallow the {0} selected item type(s). Highlighted storage will change.</FBE_DisallowDescription>
   <FBE_NoValidTarget>No storage filters in that area need changing.</FBE_NoValidTarget>
   <FBE_NoChange>No item types needed to change.</FBE_NoChange>
-  <FBE_AllowedResult>Allowed {COUNT} item type(s) in {TARGET}.</FBE_AllowedResult>
-  <FBE_DisallowedResult>Disallowed {COUNT} item type(s) in {TARGET}.</FBE_DisallowedResult>
-  <FBE_AllowedBatchResult>Applied {COUNT} allow change(s) to {TARGET} storage targets.</FBE_AllowedBatchResult>
-  <FBE_DisallowedBatchResult>Applied {COUNT} disallow change(s) to {TARGET} storage targets.</FBE_DisallowedBatchResult>
+  <FBE_OneItemType>1 item type</FBE_OneItemType>
+  <FBE_ItemTypes>{0} item types</FBE_ItemTypes>
+  <FBE_StorageFilters>{0} storage filters</FBE_StorageFilters>
+  <FBE_AllowedResult>Allowed {ITEMS} in {TARGET}.</FBE_AllowedResult>
+  <FBE_DisallowedResult>Disallowed {ITEMS} in {TARGET}.</FBE_DisallowedResult>
+  <FBE_AllowedBatchResult>Allowed {ITEMS} across {TARGET}.</FBE_AllowedBatchResult>
+  <FBE_DisallowedBatchResult>Disallowed {ITEMS} across {TARGET}.</FBE_DisallowedBatchResult>
+  <FBE_OneBlockedType>1 item type was skipped where storage can't hold it.</FBE_OneBlockedType>
+  <FBE_BlockedTypes>{0} item types were skipped where storage can't hold them.</FBE_BlockedTypes>
+  <FBE_OneLinkedType>1 item type was skipped because RimWorld would also change a hidden filter entry.</FBE_OneLinkedType>
+  <FBE_LinkedTypes>{0} item types were skipped because RimWorld would also change hidden filter entries.</FBE_LinkedTypes>
 </LanguageData>

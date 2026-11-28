@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using FilterByExample.Definitions;
 using FilterByExample.Domain;
 using RimWorld;
@@ -12,20 +14,59 @@ namespace FilterByExample.Presentation
     /// </summary>
     internal static class ExampleSelectionCommands
     {
-        internal static IEnumerable<Gizmo> For(Thing source)
+        private sealed class SelectionCommands
         {
-            List<ThingDef> definitions = SelectedDefinitions(source);
-            if (definitions.Count == 0)
+            internal readonly List<object> Selection = new List<object>();
+            internal Thing Source;
+            internal Gizmo[] Gizmos = Array.Empty<Gizmo>();
+        }
+
+        private static readonly ConditionalWeakTable<Selector, SelectionCommands> Cache =
+            new ConditionalWeakTable<Selector, SelectionCommands>();
+
+        internal static IReadOnlyList<Gizmo> For(Thing source)
+        {
+            Selector selector = Find.Selector;
+            if (source?.def.category != ThingCategory.Item || selector == null)
             {
-                yield break;
+                return Array.Empty<Gizmo>();
             }
 
-            yield return CreateDesignator(
-                definitions,
-                ExampleFilterOperation.Allow);
-            yield return CreateDesignator(
-                definitions,
-                ExampleFilterOperation.Disallow);
+            SelectionCommands commands = Cache.GetValue(selector, _ => new SelectionCommands());
+            List<object> selection = selector.SelectedObjectsListForReading;
+            if (!SameSelection(selection, commands.Selection))
+            {
+                List<ThingDef> definitions = SelectedDefinitions(selector, out Thing first);
+                commands.Selection.Clear();
+                commands.Selection.AddRange(selection);
+                commands.Source = first;
+                commands.Gizmos = definitions.Count == 0 ? Array.Empty<Gizmo>() : new Gizmo[]
+                {
+                    CreateDesignator(definitions, ExampleFilterOperation.Allow),
+                    CreateDesignator(definitions, ExampleFilterOperation.Disallow)
+                };
+            }
+
+            return ReferenceEquals(source, commands.Source)
+                ? commands.Gizmos : Array.Empty<Gizmo>();
+        }
+
+        private static bool SameSelection(List<object> current, List<object> cached)
+        {
+            if (current.Count != cached.Count)
+            {
+                return false;
+            }
+
+            for (int index = 0; index < current.Count; index++)
+            {
+                if (!ReferenceEquals(current[index], cached[index]))
+                {
+                    return false;
+                }
+            }
+
+            return true;
         }
 
         private static Designator_FilterByExample CreateDesignator(
@@ -46,18 +87,12 @@ namespace FilterByExample.Presentation
                     : FilterByExampleDefOf.FilterByExample_Disallow);
         }
 
-        private static List<ThingDef> SelectedDefinitions(Thing source)
+        private static List<ThingDef> SelectedDefinitions(Selector selector, out Thing first)
         {
-            if (source == null || Find.Selector == null)
-            {
-                return new List<ThingDef>();
-            }
-
+            first = null;
             var definitions = new List<ThingDef>();
             var seen = new HashSet<ThingDef>();
-            bool sourceIsFirst = false;
-            foreach (object selected in
-                Find.Selector.SelectedObjectsListForReading)
+            foreach (object selected in selector.SelectedObjectsListForReading)
             {
                 if (!(selected is Thing thing) ||
                     thing.def.category != ThingCategory.Item)
@@ -73,16 +108,9 @@ namespace FilterByExample.Presentation
                     continue;
                 }
 
-                if (!sourceIsFirst)
+                if (first == null)
                 {
-                    // Thing.GetGizmos runs for every selected item. Only the first
-                    // eligible selection contributes commands, avoiding duplicates.
-                    if (!ReferenceEquals(thing, source))
-                    {
-                        return new List<ThingDef>();
-                    }
-
-                    sourceIsFirst = true;
+                    first = thing;
                 }
 
                 if (seen.Add(definition))
@@ -91,7 +119,7 @@ namespace FilterByExample.Presentation
                 }
             }
 
-            return sourceIsFirst ? definitions : new List<ThingDef>();
+            return definitions;
         }
     }
 }

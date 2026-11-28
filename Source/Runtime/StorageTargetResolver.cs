@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using FilterByExample.Domain;
 using RimWorld;
 using Verse;
@@ -13,15 +12,17 @@ namespace FilterByExample.Runtime
     /// </summary>
     internal static class StorageTargetResolver
     {
-        internal static List<StorageFilterTarget> Resolve(
+        internal static void Resolve(
             IntVec3 cell,
-            Map map)
+            Map map,
+            List<StorageFilterTarget> targets,
+            HashSet<StorageSettings> seenSettings)
         {
-            var targets = new List<StorageFilterTarget>();
-            var seenSettings = new HashSet<StorageSettings>();
+            targets.Clear();
+            seenSettings.Clear();
             if (map == null || !cell.InBounds(map))
             {
-                return targets;
+                return;
             }
 
             List<Thing> things = map.thingGrid.ThingsListAtFast(cell);
@@ -36,28 +37,7 @@ namespace FilterByExample.Runtime
                     continue;
                 }
 
-                AddParent(
-                    thing as IStoreSettingsParent,
-                    LabelFor(thing),
-                    thing,
-                    targets,
-                    seenSettings);
-
-                if (thing is ThingWithComps thingWithComps)
-                {
-                    List<ThingComp> comps = thingWithComps.AllComps;
-                    for (int compIndex = 0;
-                        compIndex < comps.Count;
-                        compIndex++)
-                    {
-                        AddParent(
-                            comps[compIndex] as IStoreSettingsParent,
-                            LabelFor(thing),
-                            thing,
-                            targets,
-                            seenSettings);
-                    }
-                }
+                AddParent(VisibleTabParent(thing), null, thing, targets, seenSettings);
             }
 
             Zone zone = map.zoneManager.ZoneAt(cell);
@@ -67,10 +47,6 @@ namespace FilterByExample.Runtime
                 zone,
                 targets,
                 seenSettings);
-
-            return targets
-                .OrderBy(target => target.Label, StringComparer.Ordinal)
-                .ToList();
         }
 
         private static void AddParent(
@@ -110,39 +86,34 @@ namespace FilterByExample.Runtime
             {
                 // Resolution also runs during hover previews. Log once per
                 // incompatible implementation to avoid frame-by-frame spam.
-#if FILTER_BY_EXAMPLE_LEGACY_LOG
-                Log.Warning(
-#else
                 Log.WarningOnce(
-#endif
                     "[Filter by Example] Ignored incompatible storage target " +
-                    (label ?? "<unnamed>") + ": " + exception.Message
-#if !FILTER_BY_EXAMPLE_LEGACY_LOG
-                    ,
-                    (parent.GetType().FullName ?? string.Empty).GetHashCode());
-#else
-                    );
-#endif
+                    (label ?? selectableOwner.ToString()) + ": " + exception.Message,
+                    parent.GetType().GetHashCode());
             }
         }
 
-        private static string LabelFor(Thing thing)
+        private static IStoreSettingsParent VisibleTabParent(Thing thing)
         {
-#if FILTER_BY_EXAMPLE_HAS_STORAGE_GROUP_MEMBER
-            if (thing is IStorageGroupMember member && member.Group != null)
+            // Match ITab_Storage: the building wins, otherwise the first
+            // storage comp owns the tab, even when it marks the tab hidden.
+            if (thing is IStoreSettingsParent parent)
             {
-#if FILTER_BY_EXAMPLE_HAS_RENAMABLE_LABEL
-                return member.Group.RenamableLabel.CapitalizeFirst() +
-#else
-                return thing.LabelShortCap;
-#endif
-#if FILTER_BY_EXAMPLE_HAS_RENAMABLE_LABEL
-                    " (" + thing.LabelShortCap + ")";
-#endif
+                return parent;
             }
-#endif
 
-            return thing.LabelShortCap;
+            if (thing is ThingWithComps thingWithComps)
+            {
+                foreach (ThingComp comp in thingWithComps.AllComps)
+                {
+                    if (comp is IStoreSettingsParent storage)
+                    {
+                        return storage;
+                    }
+                }
+            }
+
+            return null;
         }
     }
 }

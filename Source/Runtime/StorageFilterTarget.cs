@@ -31,14 +31,34 @@ namespace FilterByExample.Runtime
             this.settings = settings;
             this.parentSettings = parentSettings;
             this.selectableOwner = selectableOwner;
-            Label = label ?? string.Empty;
+            labelOverride = label;
         }
 
         private readonly ISelectable selectableOwner;
 
         public object Identity => settings;
 
-        public string Label { get; }
+        private readonly string labelOverride;
+
+        public string Label
+        {
+            get
+            {
+                if (labelOverride != null)
+                {
+                    return labelOverride;
+                }
+
+                if (selectableOwner is Thing thing)
+                {
+                    return thing is IStorageGroupMember member && member.Group != null
+                        ? member.Group.RenamableLabel.CapitalizeFirst() + " (" + thing.LabelShortCap + ")"
+                        : thing.LabelShortCap.ToString();
+                }
+
+                return string.Empty;
+            }
+        }
 
         public ThingFilter Filter => settings.filter;
 
@@ -54,6 +74,21 @@ namespace FilterByExample.Runtime
             return definition != null &&
                 (parentSettings == null ||
                     parentSettings.AllowedToAccept(definition));
+        }
+
+        public bool CanChangeExactly(ThingDef definition, bool allow)
+        {
+            // Vanilla recursively changes virtual definitions, including Anomaly's
+            // hidden unnatural corpse. Skip any write that would change one.
+            foreach (ThingDef virtualDefinition in definition.virtualDefs)
+            {
+                if (Allows(virtualDefinition) != allow)
+                {
+                    return false;
+                }
+            }
+
+            return true;
         }
 
         public void SetAllow(ThingDef definition, bool allow)

@@ -32,11 +32,9 @@ adapters while retaining the selectable Thing/Zone owner. Linked storage-group
 members therefore resolve to their shared group settings instead of receiving
 per-building copies.
 
-`HighlightState` and `HighlightDrawer` are presentation-only. The state stores
-the exact target filter, operation, and deduplicated selected definitions; the
-row patch only paints matching rows and never changes filter data. The row fill
-uses Better Work Tab Dev's restrained translucent teal selection color so a
-single item and a multi-item example selection read as one consistent action.
+The current game's `HighlightState` holds weak references to the selected
+storage and its filter. It clears on load, deselection, or after the player
+closes the Storage tab. The row patch paints only matching item definitions.
 
 `FilterByExampleService<TDefinition>` is the single mutation service. It is
 independent of RimWorld and receives only definition values plus

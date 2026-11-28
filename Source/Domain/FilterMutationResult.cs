@@ -11,13 +11,19 @@ namespace FilterByExample.Domain
             int targetCount,
             int changedTargetCount,
             int changedDefinitionCount,
-            int blockedDefinitionCount)
+            int blockedDefinitionCount,
+            int changedItemTypeCount,
+            string changedTargetLabel,
+            int linkedDefinitionCount)
         {
             SelectedDefinitionCount = selectedDefinitionCount;
             TargetCount = targetCount;
             ChangedTargetCount = changedTargetCount;
             ChangedDefinitionCount = changedDefinitionCount;
             BlockedDefinitionCount = blockedDefinitionCount;
+            ChangedItemTypeCount = changedItemTypeCount;
+            ChangedTargetLabel = changedTargetLabel;
+            LinkedDefinitionCount = linkedDefinitionCount;
         }
 
         public int SelectedDefinitionCount { get; }
@@ -29,6 +35,12 @@ namespace FilterByExample.Domain
         public int ChangedDefinitionCount { get; }
 
         public int BlockedDefinitionCount { get; }
+
+        public int ChangedItemTypeCount { get; }
+
+        public string ChangedTargetLabel { get; }
+
+        public int LinkedDefinitionCount { get; }
 
         public bool Changed => ChangedDefinitionCount > 0;
     }

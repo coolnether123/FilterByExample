@@ -49,16 +49,10 @@ namespace FilterByExample.Domain
                 return false;
             }
 
-            if (operation == ExampleFilterOperation.Allow &&
-                !target.CanAllow(definition))
-            {
-                // RimWorld's parent and fixed filters constrain additions, but
-                // must not prevent a user from narrowing a child filter.
-                return false;
-            }
-
             bool allow = operation == ExampleFilterOperation.Allow;
-            return target.Allows(definition) != allow;
+            return target.Allows(definition) != allow &&
+                (!allow || target.CanAllow(definition)) &&
+                target.CanChangeExactly(definition, allow);
         }
 
         public FilterMutationResult Apply(
@@ -69,9 +63,13 @@ namespace FilterByExample.Domain
             List<TDefinition> definitions = UniqueDefinitions(examples);
             List<IExampleFilterTarget<TDefinition>> uniqueTargets =
                 UniqueTargets(targets);
+            bool allow = operation == ExampleFilterOperation.Allow;
             int changedTargets = 0;
+            string changedTargetLabel = null;
+            var linkedTypes = new HashSet<TDefinition>(definitionComparer);
             int changedDefinitions = 0;
-            int blockedDefinitions = 0;
+            var changedTypes = new HashSet<TDefinition>(definitionComparer);
+            var blockedTypes = new HashSet<TDefinition>(definitionComparer);
 
             for (int targetIndex = 0;
                 targetIndex < uniqueTargets.Count;
@@ -85,29 +83,35 @@ namespace FilterByExample.Domain
                     definitionIndex++)
                 {
                     TDefinition definition = definitions[definitionIndex];
-                    if (operation == ExampleFilterOperation.Allow &&
-                        !target.CanAllow(definition))
-                    {
-                        // Disallow remains valid even when a parent filter would
-                        // reject adding the same definition.
-                        blockedDefinitions++;
-                        continue;
-                    }
-
-                    bool allow = operation == ExampleFilterOperation.Allow;
                     if (target.Allows(definition) == allow)
                     {
                         continue;
                     }
 
+                    if (allow && !target.CanAllow(definition))
+                    {
+                        // Disallow remains valid even when a parent filter would
+                        // reject adding the same definition.
+                        blockedTypes.Add(definition);
+                        continue;
+                    }
+
+                    if (!target.CanChangeExactly(definition, allow))
+                    {
+                        linkedTypes.Add(definition);
+                        continue;
+                    }
+
                     target.SetAllow(definition, allow);
                     changedDefinitions++;
+                    changedTypes.Add(definition);
                     targetChanged = true;
                 }
 
                 if (targetChanged)
                 {
                     changedTargets++;
+                    changedTargetLabel = changedTargets == 1 ? target.Label : null;
                 }
             }
 
@@ -116,7 +120,10 @@ namespace FilterByExample.Domain
                 uniqueTargets.Count,
                 changedTargets,
                 changedDefinitions,
-                blockedDefinitions);
+                blockedTypes.Count,
+                changedTypes.Count,
+                changedTargetLabel,
+                linkedTypes.Count);
         }
 
         private List<TDefinition> UniqueDefinitions(

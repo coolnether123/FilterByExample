@@ -20,6 +20,8 @@ namespace FilterByExample.Tests
             Run("disallow exact definitions only", DisallowExactDefinitionsOnly);
             Run("dedupe definitions and shared settings", DedupeDefinitionsAndTargets);
             Run("respect locked parent allow filter", RespectLockedParentFilter);
+            Run("already allowed types are not skipped", AlreadyAllowedIsNotSkipped);
+            Run("a batch names its only changed target", SingleChangedTargetLabel);
             Run("preserve unrelated filter state", PreserveUnrelatedFilterState);
             Run("batch independent storage targets", BatchIndependentTargets);
             Run("save reload preserves modded definitions", SaveReloadModdedDefinitions);
@@ -30,6 +32,7 @@ namespace FilterByExample.Tests
             Run("small empty drags stay active", SmallEmptyDragsStayActive);
             Run("large empty drags end targeting", LargeEmptyDragsEndTargeting);
             Run("drag designator previews and batches", DragDesignatorContracts);
+            Run("highlight is game-scoped and releases its target", HighlightLifecycleContract);
             return Finish();
         }
 
@@ -101,6 +104,24 @@ namespace FilterByExample.Tests
             True(!target.Allowed.Contains("Bioferrite"), "blocked def changed");
         }
 
+        private static void AlreadyAllowedIsNotSkipped()
+        {
+            var target = new FakeTarget("Shelf", "Gold");
+            target.BlockedAllows.Add("Gold");
+            var result = Service.Apply(new[] { "Gold" }, new[] { target }, ExampleFilterOperation.Allow);
+            Equal(0, result.BlockedDefinitionCount, "already allowed type reported as skipped");
+            Equal(0, target.NotificationCount, "no-op wrote the filter");
+        }
+
+        private static void SingleChangedTargetLabel()
+        {
+            var zone = new FakeTarget("Stockpile");
+            var shelf = new FakeTarget("Shelf", "Gold");
+            var result = Service.Apply(new[] { "Gold" }, new[] { zone, shelf }, ExampleFilterOperation.Disallow);
+            Equal("Shelf", result.ChangedTargetLabel, "named the wrong target");
+            Equal(1, result.ChangedTargetCount, "counted the unchanged stockpile");
+        }
+
         private static void PreserveUnrelatedFilterState()
         {
             var target = new FakeTarget("Shelf", "Steel", "MealsSimple");
@@ -136,7 +157,8 @@ namespace FilterByExample.Tests
 
             Equal(2, result.TargetCount, "target count");
             Equal(2, result.ChangedTargetCount, "changed targets");
-            Equal(4, result.ChangedDefinitionCount, "changed definitions");
+            Equal(4, result.ChangedDefinitionCount, "filter writes");
+            Equal(2, result.ChangedItemTypeCount, "distinct changed item types");
             SetEqual(zone.Allowed, shelf.Allowed, "batch target parity");
         }
 
@@ -285,6 +307,31 @@ namespace FilterByExample.Tests
                 "drag area cell count was not disabled");
         }
 
+        private static void HighlightLifecycleContract()
+        {
+            var state = new StorageHighlight<string>();
+            var game = new object();
+            var shelf = new object();
+            var filter = new object();
+
+            state.Set(game, shelf, filter, new[] { "Gold" });
+            state.Observe(game, ownerSelected: true, storageOpen: false);
+            True(ReferenceEquals(filter, state.Filter), "highlight cleared before opening Storage");
+            state.Observe(game, ownerSelected: true, storageOpen: true);
+            True(state.Definitions.Contains("Gold"), "opening Storage lost the highlighted type");
+            state.Observe(game, ownerSelected: true, storageOpen: false);
+            True(state.Filter == null && state.Definitions.Count == 0,
+                "closing Storage kept a highlight even though no row was drawn");
+
+            state.Set(game, shelf, filter, new[] { "Gold" });
+            state.Observe(game, ownerSelected: false, storageOpen: false);
+            True(state.Filter == null, "deselecting kept a highlight");
+
+            state.Set(game, shelf, filter, new[] { "Gold" });
+            state.Observe(new object(), ownerSelected: true, storageOpen: true);
+            True(state.Filter == null, "changing games kept a highlight");
+        }
+
         private static string RepositoryRoot()
         {
             return Path.GetFullPath(Path.Combine(
@@ -367,6 +414,8 @@ namespace FilterByExample.Tests
             {
                 return !BlockedAllows.Contains(definition);
             }
+
+            public bool CanChangeExactly(string definition, bool allow) => true;
 
             public void SetAllow(string definition, bool allow)
             {

@@ -14,6 +14,8 @@ namespace FilterByExample.Domain
 
         bool CanAllow(TDefinition definition);
 
+        bool CanChangeExactly(TDefinition definition, bool allow);
+
         void SetAllow(TDefinition definition, bool allow);
     }
 }

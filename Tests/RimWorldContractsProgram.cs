@@ -66,6 +66,23 @@ namespace FilterByExample.RimWorldContracts.Tests
             Equal(qualityBefore, settings.filter.AllowedQualityLevels,
                 "disallow changed quality");
 
+            ThingDef hidden = NewDef("ExampleMod_HiddenCorpse");
+            selected.virtualDefs.Add(hidden);
+            settings.filter.SetAllow(selected, true);
+            result = service.Apply(new[] { selected }, new[] { target }, ExampleFilterOperation.Disallow);
+            True(!result.Changed && result.LinkedDefinitionCount == 1, "unsafe corpse edit did not skip");
+            True(settings.filter.Allows(selected) && settings.filter.Allows(hidden),
+                "excluding the ordinary corpse changed its hidden entry");
+
+            settings.filter.SetAllow(hidden, false);
+            result = service.Apply(new[] { selected }, new[] { target }, ExampleFilterOperation.Disallow);
+            True(result.Changed && !settings.filter.Allows(hidden),
+                "a hidden entry already in the requested state blocked the ordinary corpse");
+
+            result = service.Apply(new[] { selected }, new[] { target }, ExampleFilterOperation.Allow);
+            True(!result.Changed && !settings.filter.Allows(hidden),
+                "allowing the ordinary corpse changed its hidden entry");
+
             Console.WriteLine(
                 "PASS: real RimWorld ThingFilter exact-mutation contract");
             return 0;

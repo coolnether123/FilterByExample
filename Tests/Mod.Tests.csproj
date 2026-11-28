@@ -10,6 +10,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="Program.cs" />
+    <Compile Include="..\Source\Domain\StorageHighlight.cs" Link="StorageHighlight.cs" />
     <Compile Include="..\Source\Domain\ExampleFilterOperation.cs"
              Link="ExampleFilterOperation.cs" />
     <Compile Include="..\Source\Domain\IExampleFilterTarget.cs"
