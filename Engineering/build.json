@@ -10,7 +10,9 @@
   "packageId": "CoolNether123.FilterByExample",
   "releaseIncludePaths": [
     "About",
+    "LoadFolders.xml",
     "1.6/Assemblies/FilterByExample.dll",
+    "1.7/Assemblies/FilterByExample.dll",
     "Defs",
     "Languages",
     "LICENSE",

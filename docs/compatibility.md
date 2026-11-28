@@ -3,7 +3,7 @@
 ## Compatibility model
 
 Filter by Example depends on behavior, not package IDs. A target is supported
-when its zone, thing, or thing comp implements RimWorld's
+on RimWorld 1.6 or 1.7 when its zone, thing, or thing comp implements RimWorld's
 `IStoreSettingsParent`, returns a non-null `StorageSettings.filter`, and exposes
 the storage tab. No storage mod is patched directly and no reflection is used.
 
@@ -19,7 +19,7 @@ the storage tab. No storage mod is patched directly and no reflection is used.
 | LWM's Deep Storage family | Contract-compatible when the build preserves `IStoreSettingsParent` | Uses vanilla storage settings rather than a package-specific API |
 | Adaptive Storage Framework | Contract-compatible for storage exposing the vanilla parent/settings contract | No dependency or reflective coupling |
 | RimFridge storage | Contract-compatible when exposed through vanilla storage settings | No definition whitelist |
-| Multiplayer | Not claimed | Command synchronization needs validation against a specific Multiplayer release |
+| Multiplayer | Unsupported | Storage edits use a local designator with no synchronization |
 
 The three named storage frameworks are investigated compatibility targets, not
 hard dependencies. Future releases that stop exposing vanilla storage settings
@@ -28,13 +28,13 @@ service unchanged.
 
 ## Dependencies
 
-The mod requires Harmony and SpineLib 1.0. SpineLib negotiates only
+The mod requires Harmony and SpineLib 1.2. SpineLib negotiates only
 `HarmonyPatching`; no optional Spine settings or save-data facilities are used.
-The Harmony patch touches only `Thing.GetGizmos` and appends commands without
-replacing vanilla gizmos.
+Harmony appends commands through `Thing.GetGizmos` and draws the temporary
+row highlight through `Listing_TreeThingFilter.DoThingDef`.
 
 The two targeting commands use ordinary RimWorld `KeyBindingDef` entries and
-`Command_Target.hotKey`. Their declared defaults are `Q` (allow) and `E`
+`Command.hotKey`. Their declared defaults are `Q` (allow) and `E`
 (disallow), so those defaults can appear in RimWorld's normal key-binding
 conflict list with other commands. Player assignments use RimWorld's normal
 conflict handling and are active only while the corresponding item-selection

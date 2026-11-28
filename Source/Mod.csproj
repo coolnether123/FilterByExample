@@ -1,11 +1,18 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <RwtIsRimWorldMod>true</RwtIsRimWorldMod>
-    <TargetFramework>net472</TargetFramework>
+    <DisableImplicitConfigurationDefines Condition="'$(Configuration)' == '1.7'">true</DisableImplicitConfigurationDefines>
+    <TargetFramework Condition="'$(Configuration)' != '1.7'">net472</TargetFramework>
+    <TargetFramework Condition="'$(Configuration)' == '1.7'">net10.0</TargetFramework>
+    <RwtUseWaylith Condition="'$(Configuration)' == '1.7'">true</RwtUseWaylith>
     <AssemblyName>FilterByExample</AssemblyName>
     <RootNamespace>FilterByExample</RootNamespace>
     <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
     <OutputPath>..\1.6\Assemblies\</OutputPath>
+    <OutputPath Condition="'$(Configuration)' == '1.7'">..\1.7\Assemblies\</OutputPath>
+    <!-- Shipping DLLs must be identical across isolated build roots. -->
+    <DebugType Condition="'$(Configuration)' == 'Release' or '$(Configuration)' == '1.7'">none</DebugType>
+    <Optimize Condition="'$(Configuration)' == '1.7'">true</Optimize>
     <RwtUseHarmony>true</RwtUseHarmony>
     <RwtUseSpine>true</RwtUseSpine>
   </PropertyGroup>
